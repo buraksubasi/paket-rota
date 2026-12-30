@@ -40,3 +40,10 @@ cd backend; ..\.venv\Scripts\python -m pytest
 
 cd frontend; npm ci; npm test; npm run dev
 ```
+
+## Yayın
+
+- Backend: Render, `render.yaml` ile (https://paket-rota-api.onrender.com). `main`'e push edilince güncellenir.
+- Frontend: Vercel. `cd frontend; vercel deploy --prod`. `frontend/vercel.json`, `/api/*` isteklerini Render'a iletir.
+- Uygulamada giriş ekranı yoktur; adresi bilen herkes kullanabilir.
+- Render'ın ücretsiz servisi boşta kalınca uyur; ilk istek yaklaşık 1 dakika sürebilir.

@@ -69,7 +69,8 @@ cd frontend; npm ci; npm test; npm run dev
 
 - Önce backend (push), sonra frontend yayınlanmalı: eski backend öncelik bilgisini tanımaz.
 - Backend: Render, `render.yaml` ile (https://paket-rota-api.onrender.com). `main`'e push edilince güncellenir.
-- Frontend: Vercel. `cd frontend; vercel deploy --prod`. `frontend/vercel.json`, `/api/*` isteklerini Render'a iletir.
+- Frontend: Vercel, GitHub'daki `main` dalından derlenir. Kökteki `vercel.json` derlemeyi `frontend/` içinde yapar
+  ve `/api/*` isteklerini Render'a iletir. Vercel'de Root Directory `frontend` yapılırsa `frontend/vercel.json` kullanılır.
 - Rota planlayıcı girişsizdir; adresi bilen herkes kullanabilir. Siparişler parola ister.
 - Trendyol bilgileri, `APP_PASSWORD` ve `SESSION_SECRET` Render panelinde "Environment" altına girilir
   (Vercel'e girilmez). `COOKIE_SECURE` yayında tanımlanmaz.

@@ -2,6 +2,10 @@
 
 Bu belge, kodlamayı yapacak model/geliştirici için yazıldı. Fazları sırayla uygula; kabul kriterleri sağlanmadan sonrakine geçme. İlk teslimat **Faz 1-3**'tür.
 
+## Durum (2026-12-30)
+
+Faz 1-3 uygulandı; testler ve sahte Trendyol sunucusuyla tarayıcı denemesi geçti. Yayınlanmadı. Faz 4 bekliyor.
+
 ## 1. Amaç
 
 Çok bekleyen siparişler, rota uzasa bile önce teslim edilebilmeli. Kullanıcı 1., 2., 3. gidilecek durağı kendisi belirler; kalan duraklar **son öncelikli duraktan başlayarak** optimize edilir.

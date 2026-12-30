@@ -8,6 +8,7 @@ interface Props {
   orders: Order[]
   stores: Store[]
   selection: ReadonlySet<string>
+  priority: string[]
   onToggle: (id: string) => void
 }
 
@@ -32,7 +33,7 @@ function Fit({ positions }: { positions: L.LatLngTuple[] }) {
   return null
 }
 
-export default function OrdersMap({ orders, stores, selection, onToggle }: Props) {
+export default function OrdersMap({ orders, stores, selection, priority, onToggle }: Props) {
   const located = orders.filter((o) => o.address?.lat != null && o.address.lng != null)
   const shops = stores.filter((s) => s.lat != null && s.lng != null)
   // Hatalı olabilecek uzak konumlar yakınlaştırmaya katılmaz; yoksa diğerleri üst üste biner.
@@ -56,11 +57,15 @@ export default function OrdersMap({ orders, stores, selection, onToggle }: Props
       {located.map((order) => {
         const reason = ineligibleReason(order)
         const picked = selection.has(order.id)
+        const rank = priority.indexOf(order.id) + 1
         return (
           <Marker
             key={order.id}
             position={[order.address!.lat!, order.address!.lng!]}
-            icon={icon(picked ? '✓' : '', reason ? 'off' : picked ? 'picked' : '')}
+            icon={icon(
+              rank ? String(rank) : picked ? '✓' : '',
+              reason ? 'off' : rank ? 'priority picked' : picked ? 'picked' : '',
+            )}
             zIndexOffset={picked ? 1000 : 0}
             eventHandlers={{ click: () => !reason && onToggle(order.id) }}
           >

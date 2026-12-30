@@ -99,6 +99,24 @@ export const formatTime = (ms: number | null) =>
         minute: '2-digit',
       })
 
+export const LONG_WAIT_MIN = 30
+const FINISHED = ['Delivered', 'Cancelled', 'UnSupplied']
+
+/** Siparişin oluşturulmasından bu yana geçen dakika; bitmiş siparişte null. */
+export function waitingMinutes(order: Order, now = Date.now()): number | null {
+  if (order.created_at === null || FINISHED.includes(order.status)) return null
+  return Math.max(0, Math.floor((now - order.created_at) / 60_000))
+}
+
+export const formatWait = (minutes: number) =>
+  minutes < 60 ? `${minutes} dk` : `${Math.floor(minutes / 60)} sa ${minutes % 60} dk`
+
+/** En çok bekleyen başta; bekleme süresi olmayanlar sonda. */
+export function sortByWaiting(orders: Order[]): Order[] {
+  const key = (o: Order) => (waitingMinutes(o) === null ? Infinity : o.created_at!)
+  return [...orders].sort((a, b) => (key(a) === key(b) ? 0 : key(a) - key(b)))
+}
+
 export const isOnDelivery = (order: Order) => order.payment.type === 'PAY_WITH_ON_DELIVERY'
 
 export function paymentLabel({ payment }: Order): string {

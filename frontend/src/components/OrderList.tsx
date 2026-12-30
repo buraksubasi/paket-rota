@@ -10,6 +10,7 @@ import {
   type Store,
 } from '../orders'
 import OrderDetail from './OrderDetail'
+import WaitTag from './WaitTag'
 
 interface Props {
   orders: Order[]
@@ -18,6 +19,8 @@ interface Props {
   routed: ReadonlySet<string>
   fresh: ReadonlySet<string>
   open?: string
+  priority: string[]
+  onPriority: (id: string) => void
   onToggle: (id: string) => void
   onOpen: (id: string | undefined) => void
 }
@@ -29,6 +32,7 @@ export default function OrderList(props: Props) {
         const reason = ineligibleReason(order)
         const far = reason ? null : farDistanceKm(order, props.stores)
         const open = props.open === order.id
+        const rank = props.priority.indexOf(order.id) + 1
         return (
           <li key={order.id} className={props.fresh.has(order.id) ? 'fresh' : ''}>
             <div className="order-row">
@@ -57,6 +61,7 @@ export default function OrderList(props: Props) {
                   <strong>{formatMoney(order.total)}</strong>
                 </span>
                 <span className="tags">
+                  <WaitTag order={order} />
                   {props.fresh.has(order.id) && <span className="tag new">Yeni geldi</span>}
                   {isOnDelivery(order) && <span className="tag collect">Kapıda ödeme</span>}
                   {order.is_test && <span className="tag">Test</span>}
@@ -66,6 +71,14 @@ export default function OrderList(props: Props) {
                     <span className="tag collect">Uzak ({far} km): konumu kontrol et</span>
                   )}
                 </span>
+              </button>
+              <button
+                className={rank ? 'rank active' : 'rank'}
+                disabled={reason !== null}
+                aria-pressed={rank > 0}
+                onClick={() => props.onPriority(order.id)}
+              >
+                {rank ? `${rank}.` : 'Öncelik'}
               </button>
             </div>
             {open && <OrderDetail order={order} />}

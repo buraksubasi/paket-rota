@@ -66,6 +66,17 @@ p.collect { font-weight: 600; color: #92400e; }
 .login input, select { font: inherit; font-size: .9rem; padding: 6px; }
 .marker.picked { background: #16a34a; transform: scale(1.2); }
 .marker.off { background: #9ca3af; }
+.badge.priority, .marker.priority, .marker.picked.priority { background: #7c3aed; }
+.marker.selected, .marker.priority.selected { background: #d97706; }
+.tag.long { background: #fee2e2; color: #991b1b; font-weight: 700; }
+.priority-list button { min-width: 34px; min-height: 34px; }
+.priority-list li { flex-wrap: nowrap; cursor: default; border: 1px solid transparent; }
+.priority-list li.dragging { background: #f5f3ff; border-color: #7c3aed; box-shadow: 0 2px 8px rgb(0 0 0 / .15); }
+/* touch-action: tutamaçtan sürüklerken sayfa kaymasın. */
+.priority-list .handle { flex: none; cursor: grab; touch-action: none; user-select: none; border: 0; background: transparent; font-size: 1.2rem; color: #6b7280; }
+.priority-list .dragging .handle { cursor: grabbing; }
+.rank { flex: none; min-width: 34px; min-height: 34px; }
+.rank.active { background: #7c3aed; border-color: #7c3aed; color: #fff; font-weight: 700; }
 @media (max-width: 760px) {
   .app { height: auto; }
   .layout { display: flex; flex-direction: column; }

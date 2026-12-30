@@ -133,6 +133,36 @@ describe('sabit base', () => {
   })
 })
 
+describe('öncelik aktarımı', () => {
+  const run = (
+    mode: 'replace' | 'append',
+    current: Point[],
+    selected: Order[],
+    currentPriority: string[],
+    newPriority: string[],
+  ) =>
+    planTransfer({ mode, current, selected, orders: selected, stores: [store], currentPriority, newPriority })
+
+  const [a, b, c] = [order('a'), order('b'), order('c')]
+  const first = ok(plan('replace', [], [a, b])).points
+
+  it('yeni rotada eski öncelikleri siler, verilen sırayı korur', () => {
+    const result = run('replace', first, [a, b, c], ['a'], ['c', 'b'])
+    expect(result.ok && result.priority).toEqual(['c', 'b'])
+  })
+
+  it('ekleme sırasında mevcutları korur, yenileri sona koyar', () => {
+    const result = run('append', first, [c], ['b'], ['c'])
+    expect(result.ok && result.priority).toEqual(['b', 'c'])
+  })
+
+  it('zaten rotadaki siparişe öncelik verilebilir', () => {
+    const result = run('append', first, [a], [], ['a'])
+    expect(result.ok && [result.added, result.priority]).toEqual([0, ['a']])
+    expect(run('append', first, [a], ['a'], ['a']).ok).toBe(false)
+  })
+})
+
 describe('reconcileSelection', () => {
   it('yenilemede seçimi korur, uygun olmayanı ve kaybolanı çıkarır', () => {
     const orders = [order('a'), order('b', { delivery: 'pickup' })]

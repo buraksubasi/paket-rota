@@ -39,6 +39,12 @@ yazıp `docker compose up -d` çalıştırın; kod değişikliği gerekmez.
   saklanır; işiniz bitince "Tümünü temizle" kullanın.
 - Ekran kapalıyken yeni sipariş uyarısı gelmez; Trendyol paneli açık kalmalı.
 
+## Öncelikli duraklar
+
+Çok bekleyen siparişleri önce teslim etmek için durakta **Öne al** (Siparişler sekmesinde **Öncelik**) düğmesine
+basın. Öncelikli duraklar verdiğiniz sırayla gezilir, kalanlar son öncelikli duraktan başlayarak optimize edilir.
+Siparişlerde bekleme süresi gösterilir; 30 dakikayı geçenler kırmızıdır.
+
 ## Sınırlar
 
 - Mesafeler **kuş uçuşudur**; tek yönler, köprüler ve deniz hesaba katılmaz (roadmap Faz 4).
@@ -61,6 +67,7 @@ cd frontend; npm ci; npm test; npm run dev
 
 ## Yayın
 
+- Önce backend (push), sonra frontend yayınlanmalı: eski backend öncelik bilgisini tanımaz.
 - Backend: Render, `render.yaml` ile (https://paket-rota-api.onrender.com). `main`'e push edilince güncellenir.
 - Frontend: Vercel. `cd frontend; vercel deploy --prod`. `frontend/vercel.json`, `/api/*` isteklerini Render'a iletir.
 - Rota planlayıcı girişsizdir; adresi bilen herkes kullanabilir. Siparişler parola ister.

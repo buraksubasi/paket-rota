@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Point } from '../types'
 
 interface Props {
@@ -5,6 +6,10 @@ interface Props {
   selected?: string
   /** .env ile sabitlenen base: düzenlenemez, silinemez */
   fixedBaseId?: string
+  priority: string[]
+  wait: (id: string) => ReactNode
+  onPrioritize: (id: string) => void
+  onUnprioritize: (id: string) => void
   onSelect: (id: string) => void
   onRename: (id: string, name: string) => void
   onRemove: (id: string) => void
@@ -29,7 +34,9 @@ export default function PointList(props: Props) {
             className={point.id === selected ? 'selected' : ''}
             onClick={() => props.onSelect(point.id)}
           >
-            <span className={index === 0 ? 'badge base' : 'badge'}>{index === 0 ? 'B' : index}</span>
+            <span className={`badge ${index === 0 ? 'base' : props.priority.includes(point.id) ? 'priority' : ''}`}>
+              {index === 0 ? 'B' : index}
+            </span>
             <div className="grow">
               <input
                 value={point.name}
@@ -42,7 +49,16 @@ export default function PointList(props: Props) {
               <small>
                 {point.lat.toFixed(6)}, {point.lng.toFixed(6)}
               </small>
+              {props.wait(point.id)}
             </div>
+            {index > 0 &&
+              (props.priority.includes(point.id) ? (
+                <button onClick={() => props.onUnprioritize(point.id)}>
+                  {props.priority.indexOf(point.id) + 1}. öncelik ✕
+                </button>
+              ) : (
+                <button onClick={() => props.onPrioritize(point.id)}>Öne al</button>
+              ))}
             {index > 0 && !props.fixedBaseId && <button onClick={() => props.onMakeBase(point.id)}>Base yap</button>}
             {point.id !== props.fixedBaseId && (
               <button onClick={() => props.onRemove(point.id)} aria-label="Sil">

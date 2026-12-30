@@ -4,20 +4,25 @@ import OrderDetail from './components/OrderDetail'
 import OrdersView from './components/OrdersView'
 import PointInput from './components/PointInput'
 import PointList from './components/PointList'
+import PriorityList from './components/PriorityList'
 import RouteMap from './components/RouteMap'
 import RouteResult from './components/RouteResult'
+import WaitTag from './components/WaitTag'
 import { applyBase, planTransfer } from './orderPoints'
 import { isCancelled, orderCode, type Order } from './orders'
 import type { ParsedPoint } from './parsePoints'
-import { loadPoints, savePoints } from './storage'
+import { activePriority, addPriority, removePriority } from './priority'
+import { loadPoints, loadPriority, savePoints, savePriority } from './storage'
 import { MAX_POINTS, type Point } from './types'
 import { useOrders } from './useOrders'
 
 const newId = () => Math.random().toString(36).slice(2, 10)
-const keyOf = (points: Point[]) => points.map((p) => `${p.id}:${p.lat},${p.lng}`).join('|')
+const keyOf = (points: Point[], priority: string[]) =>
+  `${points.map((p) => `${p.id}:${p.lat},${p.lng}`).join('|')}#${priority.join('|')}`
 
 export default function App() {
   const [points, setPoints] = useState<Point[]>(loadPoints)
+  const [storedPriority, setPriority] = useState<string[]>(loadPriority)
   const [result, setResult] = useState<{ key: string; data: RouteResponse }>()
   const [error, setError] = useState<{ key: string; message: string }>()
   const [loading, setLoading] = useState(false)
@@ -32,6 +37,9 @@ export default function App() {
   const latest = useRef(0)
 
   useEffect(() => savePoints(points), [points])
+  useEffect(() => savePriority(storedPriority), [storedPriority])
+  // Silinen veya base yapılan durağın önceliği düşer; sonradan eklenince geri gelmez.
+  useEffect(() => setPriority((current) => activePriority(current, points)), [points])
   useEffect(() => {
     void fetchBase()
       .then((fixed) => {
@@ -44,8 +52,9 @@ export default function App() {
   }, [])
   useEffect(() => void checkHealth().then(setOnline), [])
 
-  // Koordinat veya sıra değişince anahtar değişir; eski rota ve hata kendiliğinden gizlenir.
-  const key = keyOf(points)
+  const priority = activePriority(storedPriority, points)
+  // Koordinat, sıra veya öncelik değişince anahtar değişir; eski rota ve hata kendiliğinden gizlenir.
+  const key = keyOf(points, priority)
   const route = result?.key === key ? result.data : undefined
   const message = error?.key === key ? error.message : undefined
 
@@ -55,13 +64,14 @@ export default function App() {
     )
 
   // Noktalar parametredir: aktarmadan hemen sonra state henüz eski listeyi tutar.
-  async function calculate(target: Point[]) {
+  async function calculate(target: Point[], targetPriority: string[]) {
     const sequence = ++latest.current
-    const key = keyOf(target)
+    const first = activePriority(targetPriority, target)
+    const key = keyOf(target, first)
     setLoading(true)
     setError(undefined)
     try {
-      const data = await optimizeRoute(target)
+      const data = await optimizeRoute(target, first)
       if (sequence !== latest.current) return
       setResult({ key, data })
       setFitKey((k) => k + 1)
@@ -75,7 +85,7 @@ export default function App() {
     }
   }
 
-  function transfer(mode: 'replace' | 'append', selectedOrders: Order[]) {
+  function transfer(mode: 'replace' | 'append', selectedOrders: Order[], newPriority: string[]) {
     const plan = planTransfer({
       mode,
       current: points,
@@ -83,17 +93,20 @@ export default function App() {
       orders: orders.orders,
       stores: orders.stores,
       fixedBase: base,
+      currentPriority: priority,
+      newPriority,
     })
     if (!plan.ok) return plan.message
     if (plan.discarded > 0 && !confirm(`Mevcut ${plan.discarded} nokta silinecek. Devam edilsin mi?`)) {
       return false
     }
     setPoints(plan.points)
+    setPriority(plan.priority)
     setSelected(undefined)
     setOpen(undefined)
     setTab('route')
     setFitKey((k) => k + 1)
-    void calculate(plan.points)
+    void calculate(plan.points, plan.priority)
     return true
   }
 
@@ -105,6 +118,9 @@ export default function App() {
   })
   const removePoint = (id: string) =>
     setPoints((current) => current.filter((p) => p.id !== id || p.id === base?.id))
+  const wait = (id: string) => <WaitTag order={byId.get(id)} />
+  const prioritize = (id: string) => setPriority((current) => addPriority(current, id))
+  const unprioritize = (id: string) => setPriority((current) => removePriority(current, id))
   // Sabit base varken haritadaki "restoran" ve uzaklık hesabı da onu kullanır.
   const orderData = base
     ? { ...orders, stores: [{ id: 0, name: base.name, lat: base.lat, lng: base.lng }] }
@@ -159,9 +175,17 @@ export default function App() {
           </p>
         ))}
 
+        <PriorityList
+          priority={priority}
+          label={(id) => points.find((p) => p.id === id)?.name || 'Adsız durak'}
+          wait={wait}
+          onReorder={setPriority}
+          onRemove={unprioritize}
+        />
+
         <button
           className="primary"
-          onClick={() => void calculate(points)}
+          onClick={() => void calculate(points, priority)}
           disabled={loading || points.length < 2}
         >
           {loading ? 'Hesaplanıyor…' : 'Rotayı hesapla'}
@@ -178,6 +202,8 @@ export default function App() {
             route={route}
             points={points}
             selected={selected}
+            wait={wait}
+            onPrioritize={prioritize}
             onSelect={(id) => {
               setSelected(id)
               setOpen((current) => (current === id ? undefined : id))
@@ -192,6 +218,10 @@ export default function App() {
         <PointList
           points={points}
           fixedBaseId={base?.id}
+          priority={priority}
+          wait={wait}
+          onPrioritize={prioritize}
+          onUnprioritize={unprioritize}
           onRename={(id, name) =>
             setPoints((current) => current.map((p) => (p.id === id ? { ...p, name } : p)))
           }
@@ -216,6 +246,7 @@ export default function App() {
             points={points}
             route={route}
             selected={selected}
+            priority={priority}
             fitKey={fitKey}
             onSelect={setSelected}
             onMapClick={(lat, lng) => addPoints([{ lat, lng, name: '' }])}

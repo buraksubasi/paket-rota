@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ineligibleReason, reconcileSelection } from '../orderPoints'
-import { ACTIVE_STATUSES, formatTime, orderCode, type Order } from '../orders'
+import { ACTIVE_STATUSES, formatTime, orderCode, sortByWaiting, type Order } from '../orders'
+import { addPriority, removePriority } from '../priority'
 import type { useOrders } from '../useOrders'
 import LoginForm from './LoginForm'
 import OrderList from './OrderList'
@@ -11,12 +12,14 @@ interface Props {
   routed: ReadonlySet<string>
   hasRoute: boolean
   /** Aktarma yapıldıysa true döner. */
-  onTransfer: (mode: 'replace' | 'append', selected: Order[]) => string | boolean
+  onTransfer: (mode: 'replace' | 'append', selected: Order[], priority: string[]) => string | boolean
 }
 
 export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props) {
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set())
   const [activeOnly, setActiveOnly] = useState(true)
+  const [priority, setPriority] = useState<string[]>([])
+  const [byWait, setByWait] = useState(false)
   const [open, setOpen] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const [error, setError] = useState<string>()
@@ -30,6 +33,7 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
     const next = reconcileSelection(selection, orders)
     if (next.dropped.length === 0) return
     setSelection(next.selected)
+    setPriority((current) => current.filter((id) => next.selected.has(id)))
     const names = next.dropped.map((id) => codes.current.get(id)).join(', ')
     setNotice(`Artık rotaya uygun olmadığı için seçimden çıkarıldı: ${names}`)
   }, [orders])
@@ -42,13 +46,15 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
     )
   }
 
-  const visible = activeOnly ? orders.filter((o) => ACTIVE_STATUSES.includes(o.status)) : orders
+  const filtered = activeOnly ? orders.filter((o) => ACTIVE_STATUSES.includes(o.status)) : orders
+  const visible = byWait ? sortByWaiting(filtered) : filtered
   const eligible = visible.filter((o) => ineligibleReason(o) === null)
   const selected = orders.filter((o) => selection.has(o.id))
 
   function toggle(id: string) {
     setError(undefined)
     data.markSeen(id)
+    if (selection.has(id)) setPriority((current) => removePriority(current, id))
     setSelection((current) => {
       const next = new Set(current)
       if (!next.delete(id)) next.add(id)
@@ -58,11 +64,23 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
 
   function select(list: Order[]) {
     setError(undefined)
-    setSelection(new Set(list.map((o) => o.id)))
+    const ids = new Set(list.map((o) => o.id))
+    setSelection(ids)
+    setPriority((current) => current.filter((id) => ids.has(id)))
+  }
+
+  /** Öncelik vermek siparişi seçer; ikinci basış yalnızca önceliği kaldırır. */
+  function togglePriority(id: string) {
+    if (priority.includes(id)) {
+      setPriority((current) => removePriority(current, id))
+      return
+    }
+    if (!selection.has(id)) toggle(id)
+    setPriority((current) => addPriority(current, id))
   }
 
   function transfer(mode: 'replace' | 'append') {
-    const result = onTransfer(mode, selected)
+    const result = onTransfer(mode, selected, priority)
     if (typeof result === 'string') setError(result)
     else if (result) select([])
   }
@@ -112,6 +130,15 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
           </p>
         )}
 
+        <select
+          aria-label="Sıralama"
+          value={byWait ? 'wait' : 'new'}
+          onChange={(e) => setByWait(e.target.value === 'wait')}
+        >
+          <option value="new">En yeni üstte</option>
+          <option value="wait">En çok bekleyen üstte</option>
+        </select>
+
         <div className="links">
           <button onClick={() => select(eligible.filter((o) => o.status === 'Invoiced'))}>
             Hazır olanları seç
@@ -131,6 +158,8 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
           fresh={data.fresh}
           open={open}
           onToggle={toggle}
+          priority={priority}
+          onPriority={togglePriority}
           onOpen={(id) => {
             if (id) data.markSeen(id)
             setOpen(id)
@@ -146,7 +175,10 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
             )}
             {selected.length > 0 && (
               <>
-                <strong>{selected.length} sipariş seçildi</strong>
+                <strong>
+                  {selected.length} sipariş seçildi
+                  {priority.length > 0 && `, ${priority.length} öncelikli`}
+                </strong>
                 <button className="primary" onClick={() => transfer('replace')}>
                   Rota oluştur
                 </button>
@@ -162,6 +194,7 @@ export default function OrdersView({ data, routed, hasRoute, onTransfer }: Props
           orders={visible}
           stores={data.stores}
           selection={selection}
+          priority={priority}
           onToggle={toggle}
         />
       </main>

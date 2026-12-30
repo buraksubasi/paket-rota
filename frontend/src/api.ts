@@ -7,6 +7,7 @@ export interface OrderedStop {
   lat: number
   lng: number
   leg_distance_m: number
+  priority?: boolean
 }
 
 export interface RouteResponse {
@@ -30,7 +31,7 @@ export async function checkHealth(): Promise<boolean> {
 }
 
 /** İlk nokta base, kalanlar duraktır. */
-export async function optimizeRoute(points: Point[]): Promise<RouteResponse> {
+export async function optimizeRoute(points: Point[], priority: string[] = []): Promise<RouteResponse> {
   const [base, ...stops] = points
   const clean = ({ lat, lng, name }: Point) => ({ lat, lng, name: name || null })
 
@@ -42,6 +43,7 @@ export async function optimizeRoute(points: Point[]): Promise<RouteResponse> {
       body: JSON.stringify({
         base: clean(base),
         stops: stops.map((stop) => ({ id: stop.id, ...clean(stop) })),
+        priority_ids: priority,
       }),
       signal: AbortSignal.timeout(90_000),
     })
@@ -52,7 +54,16 @@ export async function optimizeRoute(points: Point[]): Promise<RouteResponse> {
   if (response.status === 422) throw new Error('Girilen noktalar geçersiz. Koordinatları kontrol edin.')
   if ([502, 503, 504].includes(response.status)) throw new Error(UNREACHABLE)
   if (!response.ok) throw new Error(`Rota hesaplanamadı (hata ${response.status}).`)
-  return response.json()
+  const route: RouteResponse = await response.json()
+  // Eski backend `priority_ids` alanını sessizce yok sayar; sonucu doğrulamadan göstermeyiz.
+  const applied = priority.every((id, i) => {
+    const stop = route.ordered_stops[i]
+    return stop?.id === id && stop.priority === true
+  })
+  if (!applied) {
+    throw new Error('Sunucu önceliği uygulamadı. Backend güncel olmayabilir.')
+  }
+  return route
 }
 
 /** .env içindeki sabit başlangıç noktası; tanımlı değilse undefined. */

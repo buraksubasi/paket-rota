@@ -1,5 +1,6 @@
 /** Siparişlerin rotaya aktarılma kuralları. */
 import { orderCode, statusLabel, type Order, type Store } from './orders'
+import { activePriority, addPriority } from './priority'
 import { FIXED_BASE_ID, MAX_POINTS, MAX_STOPS, type Point } from './types'
 
 export const FAR_KM = 20
@@ -73,6 +74,7 @@ export type Transfer =
       added: number
       /** Aktarma sonunda listeden silinecek mevcut nokta sayısı */
       discarded: number
+      priority: string[]
     }
 
 interface TransferInput {
@@ -84,9 +86,21 @@ interface TransferInput {
   stores: Store[]
   /** .env ile sabitlenen başlangıç noktası; varsa şube konumundan önceliklidir */
   fixedBase?: Point
+  currentPriority?: string[]
+  /** Sipariş ekranında verilen öncelik sırası */
+  newPriority?: string[]
 }
 
-export function planTransfer({ mode, current, selected, orders, stores, fixedBase }: TransferInput): Transfer {
+export function planTransfer({
+  mode,
+  current,
+  selected,
+  orders,
+  stores,
+  fixedBase,
+  currentPriority = [],
+  newPriority = [],
+}: TransferInput): Transfer {
   const fail = (message: string): Transfer => ({ ok: false, message })
   const eligible = selected.filter((o) => ineligibleReason(o) === null)
   if (eligible.length === 0) return fail('Rotaya eklenebilecek sipariş seçilmedi.')
@@ -117,12 +131,18 @@ export function planTransfer({ mode, current, selected, orders, stores, fixedBas
   const added = eligible
     .filter((o) => !present.has(o.id))
     .map((o) => ({ id: o.id, lat: o.address!.lat!, lng: o.address!.lng!, name: orderCode(o) }))
-  if (added.length === 0) return fail('Seçilen siparişler zaten rotada.')
-
   const points = [base, ...kept, ...added]
+  const before = mode === 'append' ? activePriority(currentPriority, current) : []
+  const priority = activePriority(newPriority.reduce(addPriority, before), points)
+  // Yeni durak yoksa bile rotadaki bir siparişe öncelik verilmiş olabilir.
+  if (added.length === 0 && priority.length === before.length) {
+    return fail('Seçilen siparişler zaten rotada.')
+  }
+
   if (points.length > MAX_POINTS) {
     return fail(`En fazla ${MAX_STOPS} durak olabilir; hiçbir sipariş eklenmedi.`)
   }
   const next = new Set(points.map((p) => p.id))
-  return { ok: true, points, added: added.length, discarded: current.filter((p) => !next.has(p.id)).length }
+  const discarded = current.filter((p) => !next.has(p.id)).length
+  return { ok: true, points, added: added.length, discarded, priority }
 }

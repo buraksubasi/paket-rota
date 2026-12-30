@@ -17,6 +17,25 @@ export function loadPoints(): Point[] {
   }
 }
 
+const PRIORITY_KEY = 'rota.priority'
+
+export function loadPriority(): string[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(PRIORITY_KEY) ?? '[]')
+    return Array.isArray(data) ? data.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function savePriority(priority: string[]) {
+  try {
+    localStorage.setItem(PRIORITY_KEY, JSON.stringify(priority))
+  } catch {
+    // Depolama kapalıysa uygulama kayıtsız çalışmaya devam eder.
+  }
+}
+
 export function savePoints(points: Point[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(points))

@@ -9,11 +9,14 @@ interface Props {
   selected?: string
   onSelect: (id: string) => void
   renderDetail: (id: string) => ReactNode
+  wait: (id: string) => ReactNode
+  onPrioritize: (id: string) => void
 }
 
-export default function RouteResult({ route, points, selected, onSelect, renderDetail }: Props) {
+export default function RouteResult({ route, points, selected, onSelect, renderDetail, wait, onPrioritize }: Props) {
   const names = new Map(points.map((p) => [p.id, p.name]))
   const saving = route.input_order_distance_m - route.total_distance_m
+  const fixed = route.ordered_stops.filter((s) => s.priority).length
 
   return (
     <section className="result">
@@ -22,11 +25,13 @@ export default function RouteResult({ route, points, selected, onSelect, renderD
         Toplam <strong>{formatDistance(route.total_distance_m)}</strong> (kuş uçuşu)
       </p>
       <p className="hint">
-        {saving > 0
-          ? `Girilen sıraya göre ${formatDistance(saving)} kazanç.`
-          : saving === 0
-            ? 'Girilen sıra zaten bu kadar kısa.'
-            : `Girilen sıradan ${formatDistance(-saving)} uzun.`}{' '}
+        {fixed > 0
+          ? `İlk ${fixed} durak sizin sıranızla, kalanlar optimize edildi.`
+          : saving > 0
+            ? `Girilen sıraya göre ${formatDistance(saving)} kazanç.`
+            : saving === 0
+              ? 'Girilen sıra zaten bu kadar kısa.'
+              : `Girilen sıradan ${formatDistance(-saving)} uzun.`}{' '}
         Çizgiler sokakları izlemez.
       </p>
       <ol className="points">
@@ -36,9 +41,21 @@ export default function RouteResult({ route, points, selected, onSelect, renderD
             className={stop.id === selected ? 'selected' : ''}
             onClick={() => onSelect(stop.id)}
           >
-            <span className="badge">{stop.order}</span>
-            <span className="grow">{names.get(stop.id) || `${stop.lat}, ${stop.lng}`}</span>
+            <span className={stop.priority ? 'badge priority' : 'badge'}>{stop.order}</span>
+            <span className="grow">
+              {names.get(stop.id) || `${stop.lat}, ${stop.lng}`} {wait(stop.id)}
+            </span>
             <small>{formatDistance(stop.leg_distance_m)}</small>
+            {!stop.priority && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onPrioritize(stop.id)
+                }}
+              >
+                Öne al
+              </button>
+            )}
             {renderDetail(stop.id)}
           </li>
         ))}

@@ -16,6 +16,7 @@ class Stop(Point):
 class OptimizeRequest(BaseModel):
     base: Point
     stops: list[Stop] = Field(min_length=1, max_length=MAX_STOPS)
+    priority_ids: list[str] = Field(default_factory=list, max_length=MAX_STOPS)
 
     @model_validator(mode="after")
     def assign_ids(self):
@@ -34,6 +35,11 @@ class OptimizeRequest(BaseModel):
                     number += 1
                 stop.id = f"P{number}"
                 used.add(stop.id)
+
+        if len(set(self.priority_ids)) != len(self.priority_ids):
+            raise ValueError("priority_ids içinde tekrar var")
+        if not used.issuperset(self.priority_ids):
+            raise ValueError("priority_ids içinde bilinmeyen id var")
         return self
 
 
@@ -44,6 +50,7 @@ class OrderedStop(BaseModel):
     lat: float
     lng: float
     leg_distance_m: int
+    priority: bool
 
 
 class OptimizeResponse(BaseModel):

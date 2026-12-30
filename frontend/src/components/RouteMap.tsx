@@ -8,6 +8,7 @@ interface Props {
   points: Point[]
   route?: RouteResponse
   selected?: string
+  priority: string[]
   fitKey: number
   onSelect: (id: string) => void
   onMapClick: (lat: number, lng: number) => void
@@ -34,7 +35,7 @@ function arrow(from: L.LatLngTuple, to: L.LatLngTuple) {
   })
 }
 
-function Controller({ points, selected, fitKey, onMapClick }: Omit<Props, 'route' | 'onSelect'>) {
+function Controller({ points, selected, fitKey, onMapClick }: Pick<Props, 'points' | 'selected' | 'fitKey' | 'onMapClick'>) {
   const map = useMap()
   const latest = useRef(points)
   latest.current = points
@@ -92,8 +93,13 @@ export default function RouteMap(props: Props) {
       })}
       {points.map((point, index) => {
         const isBase = index === 0
-        const label = isBase ? 'B' : String(orders.get(point.id) ?? '')
-        const classes = [isBase ? 'base' : '', point.id === selected ? 'selected' : ''].join(' ')
+        // Rota henüz hesaplanmadıysa öncelikli duraklar kendi sıra numarasını gösterir.
+        const rank = props.priority.indexOf(point.id) + 1
+        const label = isBase ? 'B' : String(orders.get(point.id) ?? (rank || ''))
+        const classes = [
+          isBase ? 'base' : rank ? 'priority' : '',
+          point.id === selected ? 'selected' : '',
+        ].join(' ')
         return (
           <Marker
             key={point.id}

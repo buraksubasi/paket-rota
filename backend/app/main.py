@@ -9,8 +9,9 @@ from .config import load_env_file
 from .distance import HaversineProvider
 from .maps_links import MAX_WAYPOINTS, build_maps_urls
 from .orders import coordinates
+from .priority import solve_with_priority
 from .models import OptimizeRequest, OptimizeResponse, OrderedStop
-from .solver import RouteNotFoundError, solve_tsp
+from .solver import RouteNotFoundError
 
 load_env_file()
 app = FastAPI(title="Paket Rota Optimizasyonu")
@@ -49,8 +50,10 @@ def optimize(request: OptimizeRequest):
     points = [(p.lat, p.lng) for p in [request.base, *request.stops]]
     matrix = provider.matrix(points)
 
+    node_of = {stop.id: node for node, stop in enumerate(request.stops, start=1)}
+    priority = [node_of[stop_id] for stop_id in request.priority_ids]
     try:
-        order = solve_tsp(matrix)
+        order = solve_with_priority(matrix, priority)
     except RouteNotFoundError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
@@ -69,6 +72,7 @@ def optimize(request: OptimizeRequest):
                 lat=stop.lat,
                 lng=stop.lng,
                 leg_distance_m=leg,
+                priority=position <= len(priority),
             )
         )
 

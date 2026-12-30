@@ -3,6 +3,8 @@ import type { Point } from '../types'
 interface Props {
   points: Point[]
   selected?: string
+  /** .env ile sabitlenen base: düzenlenemez, silinemez */
+  fixedBaseId?: string
   onSelect: (id: string) => void
   onRename: (id: string, name: string) => void
   onRemove: (id: string) => void
@@ -31,6 +33,7 @@ export default function PointList(props: Props) {
             <div className="grow">
               <input
                 value={point.name}
+                readOnly={point.id === props.fixedBaseId}
                 maxLength={200}
                 placeholder={index === 0 ? 'Base' : 'Ad'}
                 aria-label="Nokta adı"
@@ -40,10 +43,12 @@ export default function PointList(props: Props) {
                 {point.lat.toFixed(6)}, {point.lng.toFixed(6)}
               </small>
             </div>
-            {index > 0 && <button onClick={() => props.onMakeBase(point.id)}>Base yap</button>}
-            <button onClick={() => props.onRemove(point.id)} aria-label="Sil">
-              ✕
-            </button>
+            {index > 0 && !props.fixedBaseId && <button onClick={() => props.onMakeBase(point.id)}>Base yap</button>}
+            {point.id !== props.fixedBaseId && (
+              <button onClick={() => props.onRemove(point.id)} aria-label="Sil">
+                ✕
+              </button>
+            )}
           </li>
         ))}
       </ul>

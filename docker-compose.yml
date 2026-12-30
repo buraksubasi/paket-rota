@@ -6,6 +6,18 @@ services:
     environment:
       # Google Maps linki başına ara nokta sayısı (mobil tarayıcıda 3 kullanın)
       MAPS_WAYPOINTS: ${MAPS_WAYPOINTS:-9}
+      BASE_LOCATION: ${BASE_LOCATION:-}
+      BASE_NAME: ${BASE_NAME:-}
+      TGO_SUPPLIER_ID: ${TGO_SUPPLIER_ID:-}
+      TGO_API_KEY: ${TGO_API_KEY:-}
+      TGO_API_SECRET: ${TGO_API_SECRET:-}
+      TGO_EXECUTOR_EMAIL: ${TGO_EXECUTOR_EMAIL:-}
+      TGO_STORE_ID: ${TGO_STORE_ID:-}
+      TGO_BASE_URL: ${TGO_BASE_URL:-}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      # Docker Compose yalnızca bu bilgisayardan http ile açılır.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
       interval: 5s

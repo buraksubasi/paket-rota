@@ -7,3 +7,23 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /api/health
+    # Değerler Render panelinden girilir; dosyaya yazılmaz.
+    envVars:
+      - key: BASE_LOCATION
+        sync: false
+      - key: BASE_NAME
+        sync: false
+      - key: TGO_SUPPLIER_ID
+        sync: false
+      - key: TGO_API_KEY
+        sync: false
+      - key: TGO_API_SECRET
+        sync: false
+      - key: TGO_EXECUTOR_EMAIL
+        sync: false
+      - key: TGO_STORE_ID
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false

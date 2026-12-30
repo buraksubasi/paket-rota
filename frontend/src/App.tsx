@@ -1,14 +1,20 @@
-import { useEffect, useState } from 'react'
-import { checkHealth, optimizeRoute, type RouteResponse } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { checkHealth, fetchBase, optimizeRoute, type RouteResponse } from './api'
+import OrderDetail from './components/OrderDetail'
+import OrdersView from './components/OrdersView'
 import PointInput from './components/PointInput'
 import PointList from './components/PointList'
 import RouteMap from './components/RouteMap'
 import RouteResult from './components/RouteResult'
+import { applyBase, planTransfer } from './orderPoints'
+import { isCancelled, orderCode, type Order } from './orders'
 import type { ParsedPoint } from './parsePoints'
 import { loadPoints, savePoints } from './storage'
 import { MAX_POINTS, type Point } from './types'
+import { useOrders } from './useOrders'
 
 const newId = () => Math.random().toString(36).slice(2, 10)
+const keyOf = (points: Point[]) => points.map((p) => `${p.id}:${p.lat},${p.lng}`).join('|')
 
 export default function App() {
   const [points, setPoints] = useState<Point[]>(loadPoints)
@@ -19,11 +25,27 @@ export default function App() {
   const [fitKey, setFitKey] = useState(0)
   const [online, setOnline] = useState<boolean>()
 
+  const [base, setBase] = useState<Point>()
+  const [tab, setTab] = useState<'orders' | 'route'>('route')
+  const [open, setOpen] = useState<string>()
+  const orders = useOrders()
+  const latest = useRef(0)
+
   useEffect(() => savePoints(points), [points])
+  useEffect(() => {
+    void fetchBase()
+      .then((fixed) => {
+        if (!fixed) return
+        setBase(fixed)
+        setPoints((current) => applyBase(current, fixed))
+        setFitKey((k) => k + 1)
+      })
+      .catch(() => {}) // alınamazsa base elle seçilir
+  }, [])
   useEffect(() => void checkHealth().then(setOnline), [])
 
   // Koordinat veya sıra değişince anahtar değişir; eski rota ve hata kendiliğinden gizlenir.
-  const key = points.map((p) => `${p.id}:${p.lat},${p.lng}`).join('|')
+  const key = keyOf(points)
   const route = result?.key === key ? result.data : undefined
   const message = error?.key === key ? error.message : undefined
 
@@ -32,24 +54,86 @@ export default function App() {
       [...current, ...added.map((p) => ({ ...p, id: newId() }))].slice(0, MAX_POINTS),
     )
 
-  async function calculate() {
+  // Noktalar parametredir: aktarmadan hemen sonra state henüz eski listeyi tutar.
+  async function calculate(target: Point[]) {
+    const sequence = ++latest.current
+    const key = keyOf(target)
     setLoading(true)
     setError(undefined)
     try {
-      const data = await optimizeRoute(points)
+      const data = await optimizeRoute(target)
+      if (sequence !== latest.current) return
       setResult({ key, data })
       setFitKey((k) => k + 1)
       setOnline(true)
     } catch (e) {
+      if (sequence !== latest.current) return
       setError({ key, message: (e as Error).message })
       setOnline(await checkHealth())
     } finally {
-      setLoading(false)
+      if (sequence === latest.current) setLoading(false)
     }
   }
 
+  function transfer(mode: 'replace' | 'append', selectedOrders: Order[]) {
+    const plan = planTransfer({
+      mode,
+      current: points,
+      selected: selectedOrders,
+      orders: orders.orders,
+      stores: orders.stores,
+      fixedBase: base,
+    })
+    if (!plan.ok) return plan.message
+    if (plan.discarded > 0 && !confirm(`Mevcut ${plan.discarded} nokta silinecek. Devam edilsin mi?`)) {
+      return false
+    }
+    setPoints(plan.points)
+    setSelected(undefined)
+    setOpen(undefined)
+    setTab('route')
+    setFitKey((k) => k + 1)
+    void calculate(plan.points)
+    return true
+  }
+
+  const byId = new Map(orders.orders.map((o) => [o.id, o]))
+  const routed = new Set(points.map((p) => p.id))
+  const cancelled = points.flatMap((p) => {
+    const order = byId.get(p.id)
+    return order && isCancelled(order) ? [order] : []
+  })
+  const removePoint = (id: string) =>
+    setPoints((current) => current.filter((p) => p.id !== id || p.id === base?.id))
+  // Sabit base varken haritadaki "restoran" ve uzaklık hesabı da onu kullanır.
+  const orderData = base
+    ? { ...orders, stores: [{ id: 0, name: base.name, lat: base.lat, lng: base.lng }] }
+    : orders
+
   return (
-    <div className="layout">
+    <div className="app">
+      <nav className="tabs">
+        <button aria-current={tab === 'orders' ? 'page' : undefined} onClick={() => setTab('orders')}>
+          Siparişler
+          {orders.fresh.size > 0 && <span className="tag new">{orders.fresh.size} yeni</span>}
+        </button>
+        <button aria-current={tab === 'route' ? 'page' : undefined} onClick={() => setTab('route')}>
+          Rota
+          {cancelled.length > 0 && <span className="tag collect">İptal var</span>}
+        </button>
+      </nav>
+
+      {tab === 'orders' && (
+        <OrdersView
+          data={orderData}
+          routed={routed}
+          hasRoute={points.length > (base ? 1 : 0)}
+          onTransfer={transfer}
+        />
+      )}
+
+      {/* Gizlenir ama kaldırılmaz: yapıştırılan taslak metin sekme değişince kaybolmasın. */}
+      <div className="layout" hidden={tab !== 'route'}>
       <aside className="panel">
         <header>
           <h1>Paket Rota Planlayıcı</h1>
@@ -68,7 +152,18 @@ export default function App() {
           }}
         />
 
-        <button className="primary" onClick={calculate} disabled={loading || points.length < 2}>
+        {cancelled.map((order) => (
+          <p className="warning" role="alert" key={order.id}>
+            {orderCode(order)} siparişi iptal edildi.{' '}
+            <button onClick={() => removePoint(order.id)}>Rotadan çıkar</button>
+          </p>
+        ))}
+
+        <button
+          className="primary"
+          onClick={() => void calculate(points)}
+          disabled={loading || points.length < 2}
+        >
           {loading ? 'Hesaplanıyor…' : 'Rotayı hesapla'}
         </button>
         {points.length < 2 && <p className="hint">En az 1 base ve 1 durak ekleyin.</p>}
@@ -79,15 +174,28 @@ export default function App() {
         )}
 
         {route && (
-          <RouteResult route={route} points={points} selected={selected} onSelect={setSelected} />
+          <RouteResult
+            route={route}
+            points={points}
+            selected={selected}
+            onSelect={(id) => {
+              setSelected(id)
+              setOpen((current) => (current === id ? undefined : id))
+            }}
+            renderDetail={(id) => {
+              const order = byId.get(id)
+              return order && open === id ? <OrderDetail order={order} /> : null
+            }}
+          />
         )}
 
         <PointList
           points={points}
+          fixedBaseId={base?.id}
           onRename={(id, name) =>
             setPoints((current) => current.map((p) => (p.id === id ? { ...p, name } : p)))
           }
-          onRemove={(id) => setPoints((current) => current.filter((p) => p.id !== id))}
+          onRemove={removePoint}
           onMakeBase={(id) =>
             setPoints((current) => [
               ...current.filter((p) => p.id === id),
@@ -95,7 +203,7 @@ export default function App() {
             ])
           }
           onClear={() => {
-            if (confirm('Tüm noktalar silinsin mi?')) setPoints([])
+            if (confirm('Tüm noktalar silinsin mi?')) setPoints(base ? [base] : [])
           }}
           selected={selected}
           onSelect={setSelected}
@@ -103,15 +211,18 @@ export default function App() {
       </aside>
 
       <main className="map">
-        <RouteMap
-          points={points}
-          route={route}
-          selected={selected}
-          fitKey={fitKey}
-          onSelect={setSelected}
-          onMapClick={(lat, lng) => addPoints([{ lat, lng, name: '' }])}
-        />
+        {tab === 'route' && (
+          <RouteMap
+            points={points}
+            route={route}
+            selected={selected}
+            fitKey={fitKey}
+            onSelect={setSelected}
+            onMapClick={(lat, lng) => addPoints([{ lat, lng, name: '' }])}
+          />
+        )}
       </main>
+      </div>
     </div>
   )
 }

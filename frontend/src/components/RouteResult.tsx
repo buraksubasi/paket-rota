@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { RouteResponse } from '../api'
 import { formatDistance } from '../format'
 import type { Point } from '../types'
@@ -7,9 +8,10 @@ interface Props {
   points: Point[]
   selected?: string
   onSelect: (id: string) => void
+  renderDetail: (id: string) => ReactNode
 }
 
-export default function RouteResult({ route, points, selected, onSelect }: Props) {
+export default function RouteResult({ route, points, selected, onSelect, renderDetail }: Props) {
   const names = new Map(points.map((p) => [p.id, p.name]))
   const saving = route.input_order_distance_m - route.total_distance_m
 
@@ -37,6 +39,7 @@ export default function RouteResult({ route, points, selected, onSelect }: Props
             <span className="badge">{stop.order}</span>
             <span className="grow">{names.get(stop.id) || `${stop.lat}, ${stop.lng}`}</span>
             <small>{formatDistance(stop.leg_distance_m)}</small>
+            {renderDetail(stop.id)}
           </li>
         ))}
         <li>

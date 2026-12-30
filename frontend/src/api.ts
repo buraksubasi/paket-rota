@@ -1,4 +1,5 @@
-import type { Point } from './types'
+import type { OrdersResponse, Store } from './orders'
+import { FIXED_BASE_ID, type Point } from './types'
 
 export interface OrderedStop {
   order: number
@@ -52,4 +53,44 @@ export async function optimizeRoute(points: Point[]): Promise<RouteResponse> {
   if ([502, 503, 504].includes(response.status)) throw new Error(UNREACHABLE)
   if (!response.ok) throw new Error(`Rota hesaplanamadı (hata ${response.status}).`)
   return response.json()
+}
+
+/** .env içindeki sabit başlangıç noktası; tanımlı değilse undefined. */
+export async function fetchBase(): Promise<Point | undefined> {
+  const { base } = await (await request('/api/config')).json()
+  return base ? { id: FIXED_BASE_ID, ...base } : undefined
+}
+
+export class AuthError extends Error {}
+
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+  } catch {
+    throw new Error('Sunucuya ulaşılamadı.')
+  }
+  if (response.ok) return response
+  const body = await response.json().catch(() => null)
+  const detail = typeof body?.detail === 'string' ? body.detail : undefined
+  if (response.status === 401) throw new AuthError(detail ?? 'Oturum açın.')
+  throw new Error(detail ?? `Sunucu hatası (${response.status}).`)
+}
+
+/** Tüm statüler istenir: rotadaki bir siparişin iptali de görülebilsin. */
+export const fetchOrders = async (hours: number): Promise<OrdersResponse> =>
+  (await request(`/api/orders?hours=${hours}&status=all`)).json()
+
+export const fetchStores = async (): Promise<Store[]> => (await request('/api/stores')).json()
+
+export const login = async (password: string): Promise<void> => {
+  await request('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+}
+
+export const logout = async (): Promise<void> => {
+  await request('/api/logout', { method: 'POST' })
 }

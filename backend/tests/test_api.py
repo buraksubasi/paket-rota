@@ -85,3 +85,16 @@ def test_maps_urls_cover_whole_tour(count, waypoints):
             part = part[1:]
         covered += part
     assert covered == [f"{a:.6f},{b:.6f}" for a, b in route]
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("41.0082, 28.9784", {"lat": 41.0082, "lng": 28.9784, "name": "Restoran"}),
+    ("", None),
+    ("41,0082, 28,9784", None),
+    ("91, 29", None),
+    ("41.0", None),
+])
+def test_config_base(monkeypatch, value, expected):
+    monkeypatch.setenv("BASE_LOCATION", value)
+    monkeypatch.delenv("BASE_NAME", raising=False)
+    assert client.get("/api/config").json() == {"base": expected}

@@ -4,12 +4,18 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from . import auth, order_routes
+from .config import load_env_file
 from .distance import HaversineProvider
 from .maps_links import MAX_WAYPOINTS, build_maps_urls
+from .orders import coordinates
 from .models import OptimizeRequest, OptimizeResponse, OrderedStop
 from .solver import RouteNotFoundError, solve_tsp
 
+load_env_file()
 app = FastAPI(title="Paket Rota Optimizasyonu")
+app.include_router(auth.router)
+app.include_router(order_routes.router)
 provider = HaversineProvider()
 maps_waypoints = int(os.getenv("MAPS_WAYPOINTS", MAX_WAYPOINTS))
 
@@ -24,6 +30,17 @@ def validation_error(_: Request, exc: RequestValidationError):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/config")
+def config():
+    """Sabit başlangıç noktası. BASE_LOCATION boş veya hatalıysa base elle seçilir."""
+    lat, _, lng = os.getenv("BASE_LOCATION", "").partition(",")
+    lat, lng = coordinates(lat, lng)
+    if lat is None:
+        return {"base": None}
+    name = os.getenv("BASE_NAME", "").strip() or "Restoran"
+    return {"base": {"lat": lat, "lng": lng, "name": name[:200]}}
 
 
 # Bilerek `def`: çözücü CPU'yu meşgul eder, FastAPI bunu ayrı bir iş parçacığında çalıştırır.

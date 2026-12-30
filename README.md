@@ -21,6 +21,24 @@ docker compose up --build
 2. "Rotayı hesapla"ya bas.
 3. Teslimat sırasını haritada ve listede gör; istersen Google Maps linklerini aç.
 
+## Trendyol Go Yemek siparişleri
+
+"Siparişler" sekmesi Trendyol'daki siparişleri listeler (20 saniyede bir yenilenir). Siparişleri seçip
+**Rota oluştur** ile rota planlayıcıya aktarabilirsiniz. Uygulama Trendyol'da hiçbir şeyi değiştirmez.
+
+Başlangıç noktasını sabitlemek için `.env` içine `BASE_LOCATION=enlem, boylam` (isteğe bağlı `BASE_NAME`)
+yazıp `docker compose up -d` çalıştırın; kod değişikliği gerekmez.
+
+1. `.env.example` dosyasını `.env` adıyla kopyalayıp doldurun.
+2. Bağlantıyı kontrol edin: `cd backend; ..\.venv\Scripts\python -m app.trendyol_check`
+3. Uygulamayı başlatın ve Siparişler sekmesinde `APP_PASSWORD` ile giriş yapın.
+
+- Rotaya yalnızca kendi kuryenizle giden, konumu olan ve henüz yola çıkmamış siparişler aktarılır.
+- Restorana 20 km'den uzak konumlar "konumu kontrol et" uyarısı alır.
+- Sipariş verisi diske yazılmaz. Rotaya aktarılan noktalar (sipariş kodu ve müşteri konumu) tarayıcıda
+  saklanır; işiniz bitince "Tümünü temizle" kullanın.
+- Ekran kapalıyken yeni sipariş uyarısı gelmez; Trendyol paneli açık kalmalı.
+
 ## Sınırlar
 
 - Mesafeler **kuş uçuşudur**; tek yönler, köprüler ve deniz hesaba katılmaz (roadmap Faz 4).
@@ -45,5 +63,7 @@ cd frontend; npm ci; npm test; npm run dev
 
 - Backend: Render, `render.yaml` ile (https://paket-rota-api.onrender.com). `main`'e push edilince güncellenir.
 - Frontend: Vercel. `cd frontend; vercel deploy --prod`. `frontend/vercel.json`, `/api/*` isteklerini Render'a iletir.
-- Uygulamada giriş ekranı yoktur; adresi bilen herkes kullanabilir.
+- Rota planlayıcı girişsizdir; adresi bilen herkes kullanabilir. Siparişler parola ister.
+- Trendyol bilgileri, `APP_PASSWORD` ve `SESSION_SECRET` Render panelinde "Environment" altına girilir
+  (Vercel'e girilmez). `COOKIE_SECURE` yayında tanımlanmaz.
 - Render'ın ücretsiz servisi boşta kalınca uyur; ilk istek yaklaşık 1 dakika sürebilir.

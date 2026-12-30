@@ -48,7 +48,8 @@ function Controller({ points, selected, fitKey, onMapClick }: Omit<Props, 'route
 
   useEffect(() => {
     const all = latest.current.map((p) => [p.lat, p.lng] as L.LatLngTuple)
-    if (all.length > 0) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: 15 })
+    // Animasyonsuz: sekme değişip harita kaldırılırsa süren animasyon Leaflet'i hataya düşürür.
+    if (all.length > 0) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: 15, animate: false })
   }, [map, fitKey])
 
   useEffect(() => {

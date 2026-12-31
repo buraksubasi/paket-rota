@@ -16,9 +16,9 @@ docker compose up --build
 
 ## Kullanım
 
-1. Koordinatları yapıştır (her satırda `41.0082, 28.9784` veya `41.0082, 28.9784, Ad`) ya da haritaya tıkla.
-   Ondalık ayırıcı **nokta** olmalı. İlk nokta base'dir; listeden değiştirebilirsin.
-2. "Rotayı hesapla"ya bas.
+1. Haritaya tıklayarak nokta ekle ya da siparişleri Siparişler sekmesinden aktar.
+   İlk nokta base'dir; listeden değiştirebilirsin.
+2. Rota her değişiklikte kendiliğinden hesaplanır.
 3. Teslimat sırasını haritada ve listede gör; istersen Google Maps linklerini aç.
 
 ## Trendyol Go Yemek siparişleri
@@ -43,6 +43,8 @@ yazıp `docker compose up -d` çalıştırın; kod değişikliği gerekmez.
 
 Çok bekleyen siparişleri önce teslim etmek için durakta **Öne al** (Siparişler sekmesinde **Öncelik**) düğmesine
 basın. Öncelikli duraklar verdiğiniz sırayla gezilir, kalanlar son öncelikli duraktan başlayarak optimize edilir.
+Sıra **Teslimat sırası** listesinden ⠿ ile sürüklenerek değiştirilir (bırakılan durak ve üstündekiler sabitlenir),
+✕ önceliği kaldırır.
 Siparişlerde bekleme süresi gösterilir; 30 dakikayı geçenler kırmızıdır.
 
 ## Sınırlar

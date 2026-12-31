@@ -2,15 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { checkHealth, fetchBase, optimizeRoute, type RouteResponse } from './api'
 import OrderDetail from './components/OrderDetail'
 import OrdersView from './components/OrdersView'
-import PointInput from './components/PointInput'
 import PointList from './components/PointList'
-import PriorityList from './components/PriorityList'
 import RouteMap from './components/RouteMap'
 import RouteResult from './components/RouteResult'
 import WaitTag from './components/WaitTag'
 import { applyBase, planTransfer } from './orderPoints'
 import { isCancelled, orderCode, type Order } from './orders'
-import type { ParsedPoint } from './parsePoints'
 import { activePriority, addPriority, removePriority } from './priority'
 import { loadPoints, loadPriority, savePoints, savePriority } from './storage'
 import { MAX_POINTS, type Point } from './types'
@@ -58,10 +55,8 @@ export default function App() {
   const route = result?.key === key ? result.data : undefined
   const message = error?.key === key ? error.message : undefined
 
-  const addPoints = (added: ParsedPoint[]) =>
-    setPoints((current) =>
-      [...current, ...added.map((p) => ({ ...p, id: newId() }))].slice(0, MAX_POINTS),
-    )
+  const addPoint = (lat: number, lng: number) =>
+    setPoints((current) => [...current, { id: newId(), lat, lng, name: '' }].slice(0, MAX_POINTS))
 
   // Noktalar parametredir: aktarmadan hemen sonra state henüz eski listeyi tutar.
   async function calculate(target: Point[], targetPriority: string[]) {
@@ -74,7 +69,6 @@ export default function App() {
       const data = await optimizeRoute(target, first)
       if (sequence !== latest.current) return
       setResult({ key, data })
-      setFitKey((k) => k + 1)
       setOnline(true)
     } catch (e) {
       if (sequence !== latest.current) return
@@ -84,6 +78,21 @@ export default function App() {
       if (sequence === latest.current) setLoading(false)
     }
   }
+
+  // Noktalar veya öncelik değiştikçe rota kendiliğinden hesaplanır.
+  // Kısa gecikme: art arda eklenen noktalar için tek istek gider.
+  useEffect(() => {
+    if (points.length < 2) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    const timer = setTimeout(() => void calculate(points, priority), 300)
+    return () => {
+      clearTimeout(timer)
+      latest.current++ // süren isteğin cevabı artık eski
+    }
+  }, [key])
 
   function transfer(mode: 'replace' | 'append', selectedOrders: Order[], newPriority: string[]) {
     const plan = planTransfer({
@@ -106,7 +115,6 @@ export default function App() {
     setOpen(undefined)
     setTab('route')
     setFitKey((k) => k + 1)
-    void calculate(plan.points, plan.priority)
     return true
   }
 
@@ -148,7 +156,6 @@ export default function App() {
         />
       )}
 
-      {/* Gizlenir ama kaldırılmaz: yapıştırılan taslak metin sekme değişince kaybolmasın. */}
       <div className="layout" hidden={tab !== 'route'}>
       <aside className="panel">
         <header>
@@ -160,14 +167,6 @@ export default function App() {
           )}
         </header>
 
-        <PointInput
-          count={points.length}
-          onAdd={(added) => {
-            addPoints(added)
-            setFitKey((k) => k + 1)
-          }}
-        />
-
         {cancelled.map((order) => (
           <p className="warning" role="alert" key={order.id}>
             {orderCode(order)} siparişi iptal edildi.{' '}
@@ -175,35 +174,30 @@ export default function App() {
           </p>
         ))}
 
-        <PriorityList
-          priority={priority}
-          label={(id) => points.find((p) => p.id === id)?.name || 'Adsız durak'}
-          wait={wait}
-          onReorder={setPriority}
-          onRemove={unprioritize}
-        />
-
-        <button
-          className="primary"
-          onClick={() => void calculate(points, priority)}
-          disabled={loading || points.length < 2}
-        >
-          {loading ? 'Hesaplanıyor…' : 'Rotayı hesapla'}
-        </button>
-        {points.length < 2 && <p className="hint">En az 1 base ve 1 durak ekleyin.</p>}
+        {points.length < 2 && (
+          <p className="hint">
+            {points.length === 0 ? "Base'i seçmek için haritaya tıklayın." : 'Durak eklemek için haritaya tıklayın'}
+            {points.length === 1 && ' veya Siparişler sekmesinden aktarın.'}
+          </p>
+        )}
         {message && (
           <p className="error" role="alert">
-            {message}
+            {message} <button onClick={() => void calculate(points, priority)}>Tekrar dene</button>
           </p>
         )}
 
-        {route && (
+        {points.length > 1 && (
           <RouteResult
             route={route}
+            previous={result?.data}
+            loading={loading}
             points={points}
+            priority={priority}
             selected={selected}
             wait={wait}
+            onReorder={setPriority}
             onPrioritize={prioritize}
+            onUnprioritize={unprioritize}
             onSelect={(id) => {
               setSelected(id)
               setOpen((current) => (current === id ? undefined : id))
@@ -249,7 +243,7 @@ export default function App() {
             priority={priority}
             fitKey={fitKey}
             onSelect={setSelected}
-            onMapClick={(lat, lng) => addPoints([{ lat, lng, name: '' }])}
+            onMapClick={addPoint}
           />
         )}
       </main>

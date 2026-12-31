@@ -20,3 +20,12 @@ export function movePriority(priority: string[], id: string, to: number): string
   next.splice(to, 0, id)
   return next
 }
+
+/**
+ * Teslimat listesinde `id` taşındıktan sonraki öncelik listesi. `order` taşıma sonrası sıradır ve
+ * önceliklilerle başlar. Durağın bırakıldığı yerde kalması için üstündekiler de sabitlenir.
+ */
+export function pinMoved(order: string[], priority: string[], id: string): string[] {
+  const count = priority.length + (priority.includes(id) ? 0 : 1)
+  return order.slice(0, Math.max(order.indexOf(id) + 1, count))
+}

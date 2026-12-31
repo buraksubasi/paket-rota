@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activePriority, addPriority, movePriority, removePriority } from './priority'
+import { activePriority, addPriority, movePriority, pinMoved, removePriority } from './priority'
 
 const points = ['base', 'a', 'b', 'c'].map((id) => ({ id, lat: 0, lng: 0, name: id }))
 
@@ -22,5 +22,14 @@ describe('öncelik listesi', () => {
     expect(movePriority(list, 'a', -1)).toBe(list)
     expect(movePriority(list, 'a', 3)).toBe(list)
     expect(movePriority(list, 'x', 0)).toBe(list)
+  })
+})
+
+describe('teslimat listesinde taşıma', () => {
+  it('bırakılan durağı ve üstündekileri sabitler', () => {
+    expect(pinMoved(['a', 'b', 'c', 'd'], [], 'c')).toEqual(['a', 'b', 'c'])
+    expect(pinMoved(['c', 'a', 'b'], ['a'], 'c')).toEqual(['c', 'a'])
+    expect(pinMoved(['b', 'a', 'c'], ['a', 'b'], 'b')).toEqual(['b', 'a'])
+    expect(pinMoved(['b', 'c', 'a'], ['a', 'b'], 'a')).toEqual(['b', 'c', 'a'])
   })
 })

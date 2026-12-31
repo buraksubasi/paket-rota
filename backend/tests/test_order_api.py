@@ -115,7 +115,10 @@ def test_trendyol_errors(client, monkeypatch, handler, status):
 
 def test_missing_trendyol_settings(client, monkeypatch):
     monkeypatch.delenv("TGO_API_KEY")
-    assert client.get("/api/orders").status_code == 503
+    monkeypatch.setenv("TGO_EXECUTOR_EMAIL", "  ")
+    response = client.get("/api/orders")
+    assert response.status_code == 503
+    assert response.json()["detail"].endswith("Eksik: TGO_API_KEY, TGO_EXECUTOR_EMAIL")
 
 
 def test_stores(client, monkeypatch):

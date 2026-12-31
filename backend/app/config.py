@@ -27,8 +27,15 @@ class Settings:
     base_url: str
 
     @property
-    def configured(self) -> bool:
-        return all((self.supplier_id, self.api_key, self.api_secret, self.executor_email))
+    def missing(self) -> list[str]:
+        """Boş olan zorunlu değişkenlerin adları (değerleri değil)."""
+        required = {
+            "TGO_SUPPLIER_ID": self.supplier_id,
+            "TGO_API_KEY": self.api_key,
+            "TGO_API_SECRET": self.api_secret,
+            "TGO_EXECUTOR_EMAIL": self.executor_email,
+        }
+        return [name for name, value in required.items() if not value]
 
 
 def trendyol_settings() -> Settings:

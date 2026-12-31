@@ -21,8 +21,9 @@ class TrendyolError(Exception):
 
 class TrendyolClient:
     def __init__(self, settings: Settings):
-        if not settings.configured:
-            raise TrendyolError(503, "Trendyol bağlantısı ayarlanmamış.")
+        if settings.missing:
+            names = ", ".join(settings.missing)
+            raise TrendyolError(503, f"Trendyol bağlantısı ayarlanmamış. Eksik: {names}")
         self.settings = settings
 
     def _get(self, client: httpx.Client, path: str, params: dict) -> dict:
